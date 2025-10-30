@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>🌾 농산물 가격 (최근 3개월)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+<style>
+body{font-family:'Noto Sans KR',sans-serif;margin:20px;}
+.card{border:1px solid #ddd;padding:14px;border-radius:10px;margin-bottom:16px;}
+</style>
+</head>
+<body>
+<h2>🌾 최근 3개월 농산물 가격</h2>
+<canvas id="chart" height="120"></canvas>
+<div class="card">
+  <h3>🔮 간단 예측 (Flask 모델)</h3>
+  <label>품목:</label>
+  <select id="p"></select>
+  <label>평균기온(℃):</label><input id="t" value="20">
+  <label>강수량(mm):</label><input id="r" value="5">
+  <button id="btn">예측</button>
+  <p id="out"></p>
+  <a href="/map" target="_blank">📍농산지 지도</a>
+</div>
+<script>
+const DATA={{ recent_json|safe }};
+const sel=document.getElementById('p'),chartEl=document.getElementById('chart');
+const products=[...new Set(DATA.map(d=>d.product))]; products.forEach(p=>sel.add(new Option(p,p)));
+function draw(p){const d=DATA.filter(x=>x.product===p).sort((a,b)=>a.date_str.localeCompare(b.date_str));
+if(window._c)window._c.destroy();
+window._c=new Chart(chartEl,{type:'line',data:{labels:d.map(x=>x.date_str),datasets:[{label:p,data:d.map(x=>x.price)}]},
+options:{scales:{y:{ticks:{callback:v=>v.toLocaleString()+'원'}}}}});}
+sel.onchange=()=>draw(sel.value);draw(sel.value=products[0]);
+btn.onclick=async()=>{const fd=new FormData();fd.append('product',sel.value);fd.append('temp',t.value);fd.append('rain',r.value);
+const rj=await fetch('/predict',{method:'POST',body:fd}).then(r=>r.json());
+if(!rj.ok){out.textContent=rj.msg;return;} out.textContent=`예상가격: ${rj.pred_price.toLocaleString()}원 (${rj.unit}) · R²=${rj.r2}`;}
+</script>
+</body>
+</html>

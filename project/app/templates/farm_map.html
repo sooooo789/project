@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>🌾 주요 농산지 지도</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+html,body,#map {height:100%;margin:0;font-family:'Noto Sans KR',sans-serif;}
+.leaflet-popup-content {text-align:center;font-size:14px;line-height:1.6;}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+const map=L.map('map').setView([36.5,127.9],7);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(map);
+
+const farms=[
+ {lat:37.37,lng:128.39,name:'감자',region:'강원 평창',emoji:'🥔'},
+ {lat:34.57,lng:126.57,name:'고구마',region:'전남 해남',emoji:'🍠'},
+ {lat:35.56,lng:126.84,name:'배추',region:'전북 정읍',emoji:'🥬'},
+ {lat:36.89,lng:126.63,name:'무',region:'충남 당진',emoji:'🌿'},
+ {lat:33.50,lng:126.53,name:'당근',region:'제주 제주시',emoji:'🥕'}
+];
+
+// 마커 생성
+farms.forEach(f=>{
+ const icon=L.divIcon({html:`<div style="font-size:26px;">${f.emoji}</div>`,className:"",iconSize:[30,30]});
+ const m=L.marker([f.lat,f.lng],{icon}).addTo(map);
+ m.bindPopup(`<b>${f.emoji} ${f.name}</b><br>📍 ${f.region}<br>불러오는 중...`);
+ m.on('click',()=>loadWeather(f.lat,f.lng,f));
+});
+
+// 지도 클릭 시 해당 위치 날씨
+map.on('click',e=>{
+ const {lat,lng}=e.latlng;
+ L.popup().setLatLng([lat,lng]).setContent("⏳ 날씨 불러오는 중...").openOn(map);
+ fetch(`/weather?lat=${lat}&lon=${lng}`)
+   .then(r=>r.json())
+   .then(j=>{
+     if(!j.ok){L.popup().setLatLng([lat,lng]).setContent("⚠️ 날씨 데이터 없음").openOn(map);return;}
+     const w=j.data;
+     L.popup().setLatLng([lat,lng]).setContent(`🌡 ${w.temp}℃ · 💧${w.hum}%<br>🌧 ${w.rain}mm · ${w.sky}`).openOn(map);
+   });
+});
+
+function loadWeather(lat,lng,f){
+ fetch(`/weather?lat=${lat}&lon=${lng}`)
+ .then(r=>r.json())
+ .then(j=>{
+   if(!j.ok){L.popup().setLatLng([lat,lng]).setContent("⚠️ 날씨 불러오기 실패").openOn(map);return;}
+   const w=j.data;
+   L.popup().setLatLng([lat,lng]).setContent(`<b>${f.emoji} ${f.name}</b><br>📍 ${f.region}<br>🌡 ${w.temp}℃ · 💧${w.hum}%<br>🌧 ${w.rain}mm · ${w.sky}`).openOn(map);
+ });
+}
+</script>
+</body>
+</html>
